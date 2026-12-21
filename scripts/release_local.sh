@@ -1,10 +1,26 @@
 #!/usr/bin/env bash
-# Usage: release_local.sh  -> build, checksum, sign and publish on THIS machine (build_location = "local").
-# On Linux, also publishes <app_name>-<version>-linux-install.sh (installs the .deb or .sh for the user, or system-wide with --system).
+# Usage: release_local.sh [windows|linux|both]  -> build, checksum, sign and publish on THIS machine (build_location = "local").
+# The OS to build: the argument, else local_os in distribution.json, else both.
+#   windows: the .exe and installer. Run on a Windows PC only (scripts\release_local.bat); the script stops anywhere else.
+#   linux:   the .sh, .deb and install helper, built in a Linux container (scripts/linux_release_docker.sh) on any host with Docker.
+# Linux releases also publish <app_name>-<version>-linux-install.sh (installs the .deb or .sh for the user, or system-wide with --system).
 # Needs: gh (installed by scripts/ensure_gh.sh if missing, then logged in, or GH_TOKEN set), python3, pyinstaller (for exe/linux binary), zip (node), dpkg-deb (deb), Inno Setup 6 (installer, Windows;
 #        installed with winget or choco if missing), cosign (cosign signing) or openssl (ed25519), and gh authenticated with the releases repo, or GH_TOKEN set.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root"
+
+# Which OS releases to build: the argument, else local_os in distribution.json, else both
+os_arg="${1:-}"
+if [ -z "$os_arg" ]; then os_arg="$(sed -n 's/.*"local_os"[[:space:]]*:[[:space:]]*"\([a-z]*\)".*/\1/p' distribution.json | head -1)"; fi
+os_arg="${os_arg:-both}"
+case "$os_arg" in windows|linux|both) ;; *) echo "the OS to build must be windows, linux or both (got '$os_arg')" >&2; exit 1 ;; esac
+win_on=0; lin_on=0
+case "$os_arg" in windows) win_on=1 ;; linux) lin_on=1 ;; both) win_on=1; lin_on=1 ;; esac
+host_win=0; case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) host_win=1 ;; esac
+if [ "$win_on" = 1 ] && [ "$host_win" = 0 ]; then
+  echo "stopping: Windows releases are built on Windows only, and this machine runs $(uname -s). On a Windows PC, run scripts\\release_local.bat there. To build the Linux release here, run: bash scripts/release_local.sh linux" >&2
+  exit 1
+fi
 
 # Preflight: git must be installed, and gh must be logged in to the releases repo
 if ! command -v git >/dev/null 2>&1; then
@@ -35,6 +51,9 @@ fi
 if [ -z "$PY" ]; then echo "Python 3 is not found in Git Bash or its usual install folders. Install Python 3 and run this again." >&2; exit 1; fi
 cfg() { "$PY" -c "import json,sys;d=json.load(open('distribution.json'));print(eval(sys.argv[1]))" "$1"; }
 flag() { [ "$(cfg "d['targets']['$1']")" = "True" ]; }
+if [ "$lin_on" = 1 ] && { flag linux_sh || flag linux_deb; }; then
+  docker info >/dev/null 2>&1 || { echo "stopping: the Linux packages are built in Docker. Start Docker, then run this again (or build Windows only: scripts/release_local.sh windows)." >&2; exit 1; }
+fi
 signing="$(cfg "d.get('signing','cosign')")"
 releases="${RELEASES_REPO:-$(cfg "d.get('releases_repo','')")}"
 bundle_frontend="$(cfg "d.get('bundle_frontend',False)")"
@@ -54,7 +73,7 @@ if [ "$signing" = ed25519 ]; then
 fi
 # Inno Setup installer: find ISCC now, before the long build, and install Inno Setup 6 if it is missing (Windows only)
 iscc=""
-if flag windows_inno_installer; then
+if [ "$win_on" = 1 ] && flag windows_inno_installer; then
   case "$(uname -s)" in
     MINGW*|MSYS*|CYGWIN*) iscc="$(bash scripts/ensure_iscc.sh)" || { echo "stopping: the Windows installer is selected but Inno Setup is not available" >&2; exit 1; } ;;
     *) echo "note: the Windows installer is selected, but Inno Setup runs only on Windows; this run skips it. Run scripts\\release_local.bat on Windows for it." >&2 ;;
@@ -79,21 +98,17 @@ if { flag node_spa_zip || [ "$bundle_frontend" = "True" ]; } && [ -f "$frontend_
 fi
 
 # 2. PyInstaller (only when a packaged target is selected). Output goes to build/dist, apart from the frontend's dist/.
-if flag windows_exe || flag windows_inno_installer || flag linux_sh || flag linux_deb; then
+if [ "$win_on" = 1 ] && { flag windows_exe || flag windows_inno_installer; }; then
   pyinstaller --noconfirm --distpath build/dist --workpath build/work packaging/app.spec
   case "$(uname -s)" in
     MINGW*|MSYS*|CYGWIN*) if flag windows_exe; then cp "build/dist/$name.exe" "$out/$name-$pkgver-windows.exe"; fi ;;
   esac
 fi
 
-# 3. Linux installers (built from build/dist/)
-if [ "$(uname -s)" = "Linux" ] && { flag linux_sh || flag linux_deb; }; then
-  src=build/dist; [ -d "build/dist/$name" ] && src="build/dist/$name"
-  if [ -f build/env/.env.example ]; then cp build/env/.env.example "$src/.env.example"; fi
-  if flag linux_sh; then bash scripts/make_sh.sh "$src" "$out/$name-$pkgver-linux.sh" "$name"; fi
-  if flag linux_deb; then bash scripts/make_deb.sh "$src" "$name" "$pkgver" "$out"; fi
-  # Install script for Linux users, published alongside the installers
-  sed "s/^APP=app\$/APP=$name/" "$root/scripts/install-linux.sh" > "$out/$name-$pkgver-linux-install.sh"
+# 3. Linux installers: built in a Linux container from the same project folder (see scripts/linux_release_docker.sh)
+if [ "$lin_on" = 1 ] && { flag linux_sh || flag linux_deb; }; then
+  sh_on=0; deb_on=0; flag linux_sh && sh_on=1; flag linux_deb && deb_on=1
+  bash scripts/linux_release_docker.sh "$root" "$name" "$pkgver" release "$sh_on" "$deb_on"
 fi
 
 # 4. Windows Inno Setup (ISCC found or installed in the preflight above; Windows only). It writes straight into release/.

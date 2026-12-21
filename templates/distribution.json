@@ -16,5 +16,6 @@
   "signing": "cosign",
   "artifact_retention_days": 7,
   "build_location": "github",
+  "local_os": "both",
   "releases_repo": ""
 }

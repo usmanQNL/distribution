@@ -24,7 +24,7 @@ expect node        "language=node python_framework=none uses_env=no "
 t="$(mktemp -d)"; trap 'rm -rf "$t"' EXIT
 bash scripts/generate.sh "$t" >/dev/null
 for f in .github/workflows/release.yml distribution.json distribution.md packaging/app.spec packaging/installer.iss packaging/env_hook.py \
-         scripts/checksums.sh scripts/sign.sh scripts/env_example.sh scripts/make_sh.sh scripts/make_deb.sh scripts/prune_releases.sh scripts/install-linux.sh scripts/uv-deploy.sh scripts/ensure_iscc.sh scripts/ensure_gh.sh; do
+         scripts/checksums.sh scripts/sign.sh scripts/env_example.sh scripts/make_sh.sh scripts/make_deb.sh scripts/prune_releases.sh scripts/install-linux.sh scripts/uv-deploy.sh scripts/ensure_iscc.sh scripts/ensure_gh.sh scripts/linux_release_docker.sh scripts/linux-release.compose.yml; do
   [ -f "$t/$f" ] && ok "generated $f" || bad "generate did not write $f"
 done
 # every scripts/ path the generated workflow calls must exist in the output
@@ -141,6 +141,15 @@ if [ "$(uname -s)" = Linux ]; then
   if bash scripts/ensure_iscc.sh 2>"$t/iscc.err"; then bad "ensure_iscc.sh must fail off Windows"; else grep -q 'only on Windows' "$t/iscc.err" && ok "ensure_iscc.sh explains Inno Setup is Windows-only" || bad "ensure_iscc.sh must explain it needs Windows"; fi
 fi
 grep -q 'scripts/ensure_gh.sh' scripts/release_local.sh && ok "release_local.sh finds or installs gh" || bad "release_local.sh must call scripts/ensure_gh.sh"
+# OS choice: Windows releases need a Windows host; Linux releases go through the Docker container
+if [ "$(uname -s)" = Linux ]; then
+  if bash scripts/release_local.sh windows >/dev/null 2>"$t/os.err"; then bad "release_local.sh windows must stop on Linux"; else grep -q "built on Windows only" "$t/os.err" && ok "Windows release stops on a non-Windows host" || bad "Windows release must explain it needs Windows"; fi
+  if bash scripts/release_local.sh purple >/dev/null 2>"$t/os.err"; then bad "unknown OS must fail"; else grep -q "windows, linux or both" "$t/os.err" && ok "unknown OS is refused" || bad "unknown OS message"; fi
+fi
+grep -q "linux_release_docker.sh" scripts/release_local.sh && grep -q "linux-release.compose.yml" scripts/linux_release_docker.sh && ok "Linux releases build in the Docker container" || bad "release_local.sh must build Linux in linux_release_docker.sh"
+grep -q "compose project\|-release\"" scripts/linux_release_docker.sh && grep -q "proj=\"\$name-release\"" scripts/linux_release_docker.sh && ok "compose project is <app_name>-release" || bad "compose project must be <app_name>-release"
+grep -q "dc stop" scripts/linux_release_docker.sh && ! grep -qE "dc (down|rm)|docker (rm|rmi)" scripts/linux_release_docker.sh && ok "container is stopped, never removed" || bad "linux_release_docker.sh must stop the container, not remove it"
+if command -v docker >/dev/null 2>&1 && docker compose version >/dev/null 2>&1; then RELEASE_SRC=/tmp docker compose -p skilltest -f scripts/linux-release.compose.yml config -q && ok "compose file is valid" || bad "compose file is invalid"; else echo "skip: docker compose not installed"; fi
 if command -v gh >/dev/null 2>&1; then [ "$(bash scripts/ensure_gh.sh --check)" = "$(command -v gh)" ] && ok "ensure_gh.sh --check finds gh" || bad "ensure_gh.sh --check must print the gh path"; fi
 if grep -qiE 'where bash|set "BASH=bash"' scripts/release_local.bat; then bad "release_local.bat must not fall back to a bare bash (WSL)"; else ok "release_local.bat never uses a bare bash"; fi
 grep -q "where git" scripts/release_local.bat && grep -q 'bin\\bash.exe' scripts/release_local.bat && ok "release_local.bat finds Git's bash.exe from git.exe" || bad "release_local.bat must find bash.exe next to git.exe"

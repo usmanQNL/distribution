@@ -1,0 +1,13 @@
+# Used only by scripts/linux_release_docker.sh, under the compose project <app_name>-release.
+# RELEASE_SRC is the project folder on the host (set by the script). The container sleeps until the
+# script runs its build inside it, and it is stopped (not removed) between runs.
+services:
+  build:
+    image: ${LINUX_BUILD_IMAGE:-python:3.12-slim}
+    working_dir: /src
+    command: sleep infinity
+    restart: "no"
+    volumes:
+      - type: bind
+        source: ${RELEASE_SRC:?set by linux_release_docker.sh}
+        target: /src
