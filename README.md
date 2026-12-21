@@ -4,6 +4,17 @@ A shareable Claude skill that sets up release builds for a Python, Node or mixed
 
 Setup writes `distribution.md` into the project, an agent-neutral record of every answer, repo and secret status, so any agent (Claude, Codex, Gemini or another) can run the release cycle later from that file alone.
 
+## Install as a plugin
+
+This repo is also a Claude Code plugin, `distribution`, listed in the `pigeonholes` marketplace (`.claude-plugin/marketplace.json`). It gives you the `/distribution:release` command, which runs this skill in a project.
+
+```
+/plugin marketplace add usmanQNL/distribution
+/plugin install distribution@pigeonholes
+```
+
+Install `licensing@pigeonholes` as well if you want licensing. Each plugin has its own version in its `plugin.json`.
+
 ## What it produces
 
 - Windows `.exe` (PyInstaller)
@@ -83,6 +94,8 @@ Keep `root-private.pem` outside the repo. `.gitignore` already ignores `*-privat
 
 ## Layout
 
+- `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`: the Claude Code plugin manifest and the `pigeonholes` marketplace that lists this plugin and the licensing one
+- `commands/release.md`: the `/distribution:release` command
 - `SKILL.md`: the instructions Claude follows
 - `distribution.md`: the agent-neutral guide (copied into each project)
 - `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`: pointers to the guide, plus the rules for working on this repo (copied into projects from `templates/agent-pointers/`, without this repo's rules)
@@ -120,14 +133,3 @@ Not built yet: shipping the frontend beside the exe, manual tag releases, keepin
 Licensed under either of the [MIT License](LICENSE-MIT) or the [Apache License, Version 2.0](LICENSE-APACHE), at your option (`SPDX-License-Identifier: MIT OR Apache-2.0`). Contributions are accepted under the same terms and must be signed off under the Developer Certificate of Origin (`git commit -s`). See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 This license covers the skill itself. It does not apply to the projects the skill sets up: those keep their own license.
-
-## Install as a plugin
-
-This repo is also a Claude Code plugin, `distribution`, listed in the `pigeonholes` marketplace (`.claude-plugin/marketplace.json`). It gives you the `/distribution:release` command, which runs this skill in a project.
-
-```
-/plugin marketplace add usmanQNL/distribution
-/plugin install distribution@pigeonholes
-```
-
-Install `licensing@pigeonholes` as well if you want licensing. Each plugin has its own version in its `plugin.json`.
