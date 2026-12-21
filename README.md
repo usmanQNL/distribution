@@ -42,7 +42,7 @@ Each artifact is a separate yes or no in setup, and only the ones you pick are b
 
 For local releases (`scripts/release_local.sh`, or `scripts\release_local.bat` on Windows), the script first checks for the GitHub CLI (`gh`) and installs it if it is missing (winget or choco on Windows, brew on macOS, the official apt repo or dnf, pacman or zypper on Linux). It then checks that `gh` is logged in and starts `gh auth login` if it is not (or set `GH_TOKEN`). When the Windows installer is chosen it does the same for Inno Setup.
 
-**Local signing with cosign.** A local run signs only `SHA256SUMS`, with your own Sigstore login, so one browser sign-in covers every file by its checksum. Set `signing` to `cosign-all` to sign each file instead (one sign-in per file).
+**Local signing with cosign.** A local run signs only `SHA256SUMS`, with your own Sigstore login, so one browser sign-in covers every file by its checksum. Set `signing` to `cosign-all` to sign each file instead (one sign-in per file). That setting is for local builds only: the GitHub workflow does not accept it.
 
 ### Verify a release
 

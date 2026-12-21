@@ -65,6 +65,7 @@ When local is chosen, first check that git is installed (`git --version`). If it
 **Q5. Checksums and signing**
 SHA256SUMS is always written. Signing is required, and the user picks one of these two. Record the choice as `signing` in `distribution.json`.
 - **cosign** (default, `"signing": "cosign"`): Sigstore keyless signing. Pro: no key to store or lose, and the signature is tied to the GitHub workflow identity. Con: needs `id-token: write` and verification needs the cosign tool.
+  For local builds, cosign signs only `SHA256SUMS`, with one browser sign-in per run. Set `"signing": "cosign-all"` to sign each file instead (one sign-in per file). Use `cosign-all` only with `build_location: local`: the GitHub workflow does not accept it.
 - **ed25519** (`"signing": "ed25519"`): a signature per file made with your own Ed25519 key. Pro: works offline, no Sigstore dependency, and verification needs only OpenSSL. Con: you must keep the private key safe. It lives in the `RELEASE_SIGNING_KEY` secret, and if it leaks you must rotate it.
 
 **Q6. Release trigger and publishing**
@@ -111,7 +112,7 @@ Walk the user through this, one step at a time. Wait for confirmation before the
 
 1. **Push the generated files.** The user commits and pushes `.github/workflows/release.yml`, `distribution.json`, `distribution.md`, `packaging/`, `scripts/`, the agent pointers, and, when they were written, `Dockerfile`, `.dockerignore` and `.env.example` (never `.env`).
 2. **Create the releases repository** (if Q6 chose one). It must be public. Name it `<repo>-releases`.
-3. **Create a token for publishing.** A fine-grained personal access token with Contents read and write on the releases repo only. Copy it into the codebase repo as the Actions secret `RELEASES_REPO_TOKEN`: Settings, Secrets and variables, Actions, New repository secret. The token value must never be committed to the repo or pasted into chat.
+3. **Create a token for publishing.** A fine-grained personal access token with Contents read and write on the releases repo only. Fine-grained tokens expire. Tell the user that, suggest an expiry they will remember (for example one year), and have them note the date in `distribution.md` next to the secret's status, so the release does not stop without warning. Copy it into the codebase repo as the Actions secret `RELEASES_REPO_TOKEN`: Settings, Secrets and variables, Actions, New repository secret. The token value must never be committed to the repo or pasted into chat.
 3b. **Set the releases repo name (optional).** Settings, Secrets and variables, Actions, Variables, New repository variable: name `RELEASES_REPO`, value `<owner>/<releases-repo>`. Without it the workflow uses `<repo>-releases`.
 4. **Allow the workflow to sign.** Settings, Actions, General: set Workflow permissions to read. The template already grants `id-token: write`, which cosign needs.
    - **If cosign:** no key to store.
@@ -133,6 +134,14 @@ Walk the user through this, one step at a time. Wait for confirmation before the
    - If Docker: `docker pull` the digest from `<app_name>-<version>-docker.txt`, then (cosign) `cosign verify ghcr.io/<owner>/<repo>@<digest> --certificate-identity-regexp "https://github.com/<owner>/<repo>/" --certificate-oidc-issuer https://token.actions.githubusercontent.com`. With ed25519 the signed `<app_name>-<version>-docker.txt` vouches for the digest.
 
 For each step, the skill says what to click and what a green result looks like. If a step fails, the skill reads the log and suggests the fix. It does not guess at the secret name or token scope.
+
+**When publish fails later.** The build jobs can pass while `publish` fails. Read the `publish` job's log:
+- **HTTP 401** from `gh release`: GitHub did not accept `RELEASES_REPO_TOKEN`. It has usually expired or been revoked. Have the user create a new token with the same scope (Contents read and write on the releases repo only), replace the secret, and update the expiry date in `distribution.md`.
+- **HTTP 403**: the token is valid but lacks access to the releases repo or Contents write.
+- **HTTP 422 "Repository is empty"**: the releases repo needs at least one commit.
+- **"no artifacts were built"** on a re-run: the build artifacts are kept 7 days, so a publish re-run after that finds nothing. Start a new run instead (Actions, Run workflow, or merge a change).
+
+After fixing the secret, re-run the failed jobs of that run if it is under 7 days old.
 
 Local checks, when possible: `pyinstaller --noconfirm --distpath build/dist --workpath build/work packaging/app.spec` for the Python build. Windows-only installers cannot be built on Linux, so report those as checked only in Actions.
 
