@@ -21,7 +21,9 @@ docker compose version >/dev/null 2>&1 || { echo "Docker Compose is missing (the
 src="$root"; if command -v cygpath >/dev/null 2>&1; then src="$(cygpath -m "$root")"; fi
 export RELEASE_SRC="$src"
 # On Linux the files are written by root in the container; give them back to the user who ran the build
-if [ "$(uname -s)" = Linux ]; then export HOST_UID="$(id -u)" HOST_GID="$(id -g)"; fi
+if [ "$(uname -s)" = Linux ]; then
+  HOST_UID="$(id -u)"; HOST_GID="$(id -g)"; export HOST_UID HOST_GID
+fi
 dc() { docker compose -p "$proj" -f "$compose_file" "$@"; }
 
 on_fail() { echo "Linux build failed. The container $proj-build-1 is still running so you can look inside: docker compose -p $proj exec build bash" >&2; }
