@@ -52,6 +52,12 @@ if [ "$signing" = ed25519 ]; then
   pubkey=""; [ -f packaging/keys/release-signing-public.pem ] && pubkey=packaging/keys/release-signing-public.pem
   bash scripts/sign.sh - check-key $pubkey || { echo "stopping: set RELEASE_SIGNING_KEY first, for example: export RELEASE_SIGNING_KEY=\"\$HOME/keys/root-private.pem\"" >&2; exit 1; }
 fi
+# Linux packages on Windows or macOS are built in a Linux container: Docker must be running (checked now, before the long build)
+linux_in_docker=0
+if [ "$(uname -s)" != "Linux" ] && { flag linux_sh || flag linux_deb; }; then
+  linux_in_docker=1
+  docker info >/dev/null 2>&1 || { echo "Linux packages are built in Docker on this machine: start Docker Desktop, then run this again." >&2; exit 1; }
+fi
 # Inno Setup installer: find ISCC now, before the long build, and install Inno Setup 6 if it is missing (Windows only)
 iscc=""
 if flag windows_inno_installer; then
@@ -86,8 +92,10 @@ if flag windows_exe || flag windows_inno_installer || flag linux_sh || flag linu
   esac
 fi
 
-# 3. Linux installers (built from build/dist/)
-if [ "$(uname -s)" = "Linux" ] && { flag linux_sh || flag linux_deb; }; then
+# 3. Linux installers (built from build/dist/ on Linux; on Windows or macOS, inside a Linux Docker container)
+if [ "$linux_in_docker" = 1 ]; then
+  bash scripts/build_linux_docker.sh "$root" "$name" "$pkgver" "release"
+elif [ "$(uname -s)" = "Linux" ] && { flag linux_sh || flag linux_deb; }; then
   src=build/dist; [ -d "build/dist/$name" ] && src="build/dist/$name"
   if [ -f build/env/.env.example ]; then cp build/env/.env.example "$src/.env.example"; fi
   if flag linux_sh; then bash scripts/make_sh.sh "$src" "$out/$name-$pkgver-linux.sh" "$name"; fi

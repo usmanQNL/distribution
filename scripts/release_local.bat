@@ -1,5 +1,7 @@
 @echo off
 REM Usage: scripts/release_local.bat  -> runs scripts\release_local.sh on Windows through Git Bash.
+REM Builds the Windows files and the Linux .deb/.sh. The Linux files are built in a Linux container:
+REM Docker Desktop must be running; the container is started and stopped by scripts\build_linux_docker.sh.
 REM Needs Git for Windows (provides bash), Python, PyInstaller, Inno Setup 6 (for the installer; installed
 REM with winget or choco if missing),
 REM and gh (the GitHub CLI; installed with winget or choco if missing) logged in (or GH_TOKEN set). cosign or openssl for signing, per distribution.json.
