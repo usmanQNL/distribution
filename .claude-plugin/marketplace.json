@@ -1,0 +1,22 @@
+{
+  "name": "pigeonholes",
+  "description": "Pigeonholes plugins: distribution (release builds) and licensing (licence issuing and checks). Install either or both.",
+  "owner": {
+    "name": "usmanQNL"
+  },
+  "plugins": [
+    {
+      "name": "distribution",
+      "source": "./",
+      "description": "Release builds, checksums and signatures for a project"
+    },
+    {
+      "name": "licensing",
+      "source": {
+        "source": "github",
+        "repo": "usmanQNL/licensing-server"
+      },
+      "description": "Add licensing, issue licences and report overused licences"
+    }
+  ]
+}

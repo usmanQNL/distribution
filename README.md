@@ -120,3 +120,14 @@ Not built yet: shipping the frontend beside the exe, manual tag releases, keepin
 Licensed under either of the [MIT License](LICENSE-MIT) or the [Apache License, Version 2.0](LICENSE-APACHE), at your option (`SPDX-License-Identifier: MIT OR Apache-2.0`). Contributions are accepted under the same terms and must be signed off under the Developer Certificate of Origin (`git commit -s`). See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 This license covers the skill itself. It does not apply to the projects the skill sets up: those keep their own license.
+
+## Install as a plugin
+
+This repo is also a Claude Code plugin, `distribution`, listed in the `pigeonholes` marketplace (`.claude-plugin/marketplace.json`). It gives you the `/distribution:release` command, which runs this skill in a project.
+
+```
+/plugin marketplace add usmanQNL/distribution
+/plugin install distribution@pigeonholes
+```
+
+Install `licensing@pigeonholes` as well if you want licensing. Each plugin has its own version in its `plugin.json`.

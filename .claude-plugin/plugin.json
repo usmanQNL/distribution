@@ -1,0 +1,20 @@
+{
+  "name": "distribution",
+  "version": "0.1.0",
+  "author": {
+    "name": "usmanQNL"
+  },
+  "description": "Release builds named <name>-<version>-<platform>, with SHA256 checksums and signatures, published on merge or run locally.",
+  "license": "MIT OR Apache-2.0",
+  "homepage": "https://github.com/usmanQNL/distribution",
+  "repository": "https://github.com/usmanQNL/distribution",
+  "keywords": [
+    "release",
+    "distribution",
+    "installers",
+    "signing"
+  ],
+  "skills": [
+    "."
+  ]
+}
