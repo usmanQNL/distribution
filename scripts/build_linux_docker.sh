@@ -41,6 +41,7 @@ fi
 # Inside the container: PyInstaller for Linux, then the two Linux installers into the release folder.
 dc exec -T -e NAME="$name" -e PKGVER="$pkgver" -e OUT="$outdir" linux-build bash -c '
 set -euo pipefail
+apt-get update -qq && apt-get install -y -qq binutils >/dev/null   # PyInstaller on Linux needs objdump
 pip install -q -r requirements.txt pyinstaller
 pyinstaller --noconfirm --distpath build/linux-dist --workpath build/linux-work packaging/app.spec
 src=build/linux-dist; [ -d "build/linux-dist/$NAME" ] && src="build/linux-dist/$NAME"
