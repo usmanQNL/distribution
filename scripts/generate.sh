@@ -20,9 +20,11 @@ fi
 cp "$root/templates/env_hook.py" "$target/packaging/env_hook.py"
 [ -f "$target/distribution.md" ] || cp "$root/templates/distribution.md" "$target/distribution.md"
 mkdir -p "$target/scripts"
-for s in checksums.sh sign.sh env_example.sh make_sh.sh make_deb.sh prune_releases.sh install-linux.sh uv-deploy.sh ensure_iscc.sh ensure_gh.sh; do
+for s in checksums.sh sign.sh env_example.sh make_sh.sh make_deb.sh prune_releases.sh install-linux.sh uv-deploy.sh ensure_iscc.sh ensure_gh.sh linux_release_docker.sh; do
   cp "$root/scripts/$s" "$target/scripts/$s"
 done
+# Compose file for the Linux container build (linux_release_docker.sh); the compose project is <app_name>-release
+cp "$root/scripts/linux-release.compose.yml" "$target/scripts/linux-release.compose.yml"
 # Docker: only when the project's distribution.json has targets.docker true. Node projects get the Node file, the rest the Python one.
 docker="$(python3 -c "import json,sys; print(json.load(open(sys.argv[1])).get('targets', {}).get('docker', False))" "$target/distribution.json")"
 if [ "$docker" = True ]; then
