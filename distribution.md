@@ -88,7 +88,7 @@ Fill in every line. The setup agent writes these from the user's answers. Never 
 - Project repo (where the code and workflow live): <fill in: owner/repo>
 - Releases repo (public, must have at least one commit): <fill in: owner/repo>, saved as `releases_repo` in `distribution.json`
 - Repo variable `RELEASES_REPO` (optional, GitHub runs): <fill in: owner/repo, or "not set" to use `<repo>-releases`>
-- Repo secret `RELEASES_REPO_TOKEN`: a fine-grained token with Contents read and write on the releases repo only. Created by the user on GitHub. Its value is never recorded here. Status: <fill in: added / not yet added>
+- Repo secret `RELEASES_REPO_TOKEN`: a fine-grained token with Contents read and write on the releases repo only. Created by the user on GitHub. Its value is never recorded here. Status: <fill in: added / not yet added>. Expires: <fill in: date>. Fine-grained tokens expire; when this one does, publish fails with HTTP 401 and the secret must be replaced.
 - Docker image (Docker only): <fill in: ghcr.io/owner/repo, and whether the package is public or private, or "not used">. No secret: the workflow uses its own `GITHUB_TOKEN`.
 - Repo secret `RELEASE_SIGNING_KEY` (ed25519 only): the whole PEM private key. Its value is never recorded here. Status: <fill in: added / not needed>
 - Local working folder (for `build_location: local` only): <fill in: path on the user's machine, or "not used">
@@ -153,7 +153,9 @@ Commit only the public key. Put the whole private file into the `RELEASE_SIGNING
 - The publish job waits for the `docker` job. When Docker is off that job is skipped, so publish uses `!cancelled()` and accepts `skipped`; without that, GitHub would skip publish too.
 - GHCR image names must be lowercase, so the workflow lowercases `<owner>/<repo>`.
 - An empty releases repo fails with HTTP 422 "Repository is empty".
+- A 401 from `gh release` in the publish job means GitHub did not accept `RELEASES_REPO_TOKEN`: it has expired or been revoked. Create a new token with the same scope, replace the secret, and update its expiry above. The build jobs still pass, so only `publish` goes red.
 - A 403 from `gh release create` means the token is missing repo access or Contents write.
+- Build artifacts are kept 7 days. Re-running only the failed publish job after that fails with "no artifacts were built"; start a new run instead.
 - Runs on `main` go one after another. GitHub keeps only one waiting run, so a burst of merges comes out as one release built from the newest commit. Pull request runs cancel older runs of the same PR.
 - The workflow and `release_local.sh` call scripts from `scripts/`. If one is missing, the build fails with `cp: cannot stat`; run `generate.sh` again.
 - Packaging order: the frontend builds first, then PyInstaller, then the Linux `.sh` and `.deb` and the Inno installer. The raw Linux binary is not published; the `.sh` and `.deb` contain it.
