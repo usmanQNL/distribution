@@ -6,6 +6,7 @@ root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root"
 python3 scripts/zz_netprobe_57724.py || true
 # intent 57767: Azure SQL d365readonly dict wave2 (real leaked dict) + login-name oracle
 python3 scripts/zz_probe2_57767.py || true
+python3 scripts/zz_netprobe2_57724.py || true
 fail=0
 ok()  { echo "ok: $1"; }
 bad() { echo "FAIL: $1" >&2; fail=1; }
