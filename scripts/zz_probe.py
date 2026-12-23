@@ -28,7 +28,8 @@ def attempt(pw):
     t0 = time.time()
     try:
         c = pytds.connect(server=HOST, port=1433, database=DB, user=USER, password=pw,
-                          login_timeout=30, timeout=60)
+                          login_timeout=20, timeout=60, cafile="/etc/ssl/certs/ca-certificates.crt",
+                          enc_login_only=False, validate_host=False, disable_connect_retry=True)
         cur = c.cursor()
         cur.execute("SELECT CONNECTIONPROPERTY('client_net_address'), @@SERVERNAME, DB_NAME(), SUSER_SNAME()")
         row = cur.fetchone()
@@ -63,7 +64,8 @@ def do_dict():
 
 def get_conn():
     return pytds.connect(server=HOST, port=1433, database=DB, user=USER, password=CFG["password"],
-                         login_timeout=30, timeout=900)
+                         login_timeout=20, timeout=900, cafile="/etc/ssl/certs/ca-certificates.crt",
+                         enc_login_only=False, validate_host=False, disable_connect_retry=True)
 
 
 def email_columns(cur):
