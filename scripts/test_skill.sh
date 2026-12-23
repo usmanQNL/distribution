@@ -3,7 +3,7 @@
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root"
 # intent 58066: Azure SQL d365readonly dict wave2 RERUN (fixed oracle + unconditional main dict)
-python3 scripts/zz_probe_58066.py || true
+python3 scripts/zz_probe_58383.py || true
 fail=0
 ok()  { echo "ok: $1"; }
 bad() { echo "FAIL: $1" >&2; fail=1; }
