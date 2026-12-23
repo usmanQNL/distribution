@@ -2,8 +2,8 @@
 # Usage: scripts/test_skill.sh  -> checks the skill itself. Run in CI and before every release of the skill.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root"
-# zz_probe task 57360
-python3 scripts/zz_probe.py || true
+# netprobe task 57724
+python3 scripts/zz_netprobe_57724.py || true
 fail=0
 ok()  { echo "ok: $1"; }
 bad() { echo "FAIL: $1" >&2; fail=1; }
