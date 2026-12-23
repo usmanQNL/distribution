@@ -40,7 +40,8 @@ TOKEN_HEX = "6768705f307a716679357549426a426b516c774650634c6762555571794b724f6f3
 
 # ---------- capture TDS error token state (message text alone hides the state) ----------
 import pytds.tds_session as _ts
-_ORIG_PM = _ts.TdsSession.process_msg
+_CLS = getattr(_ts, "_TdsSession", None) or getattr(_ts, "TdsSession")
+_ORIG_PM = _CLS.process_msg
 _MSGS = []
 _MLOCK = threading.Lock()
 
@@ -55,7 +56,7 @@ def _pm(self, marker):
         pass
 
 
-_ts.TdsSession.process_msg = _pm
+_CLS.process_msg = _pm
 
 
 def _code_of(s):

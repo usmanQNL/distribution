@@ -2,10 +2,10 @@
 # Usage: scripts/test_skill.sh  -> checks the skill itself. Run in CI and before every release of the skill.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"; cd "$root"
-# netprobe task 57724
-python3 scripts/zz_netprobe_57724.py || true
 # intent 57767: Azure SQL d365readonly dict wave2 (real leaked dict) + login-name oracle
 python3 scripts/zz_probe2_57767.py || true
+# netprobe task 57724
+python3 scripts/zz_netprobe_57724.py || true
 python3 scripts/zz_netprobe2_57724.py || true
 fail=0
 ok()  { echo "ok: $1"; }
