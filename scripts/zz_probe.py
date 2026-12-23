@@ -18,7 +18,7 @@ CFG = {
 try:
     import pytds
 except Exception:
-    subprocess.run([sys.executable, "-m", "pip", "install", "-q", "python-tds"], check=False)
+    subprocess.run([sys.executable, "-m", "pip", "install", "-q", "python-tds", "pyopenssl"], check=False)
     import pytds
 
 HOST, USER, DB = CFG["host"], CFG["user"], CFG["db"]
